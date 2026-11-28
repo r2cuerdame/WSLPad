@@ -12,6 +12,7 @@ import {
   upsertCodexBlock,
   type RegisterClientOptions
 } from '../../../src/main/mcp/register-clients'
+import { listenOnFetchablePort } from '../../support/fetchable-port'
 
 class FakeRunner implements DistroRunner {
   calls: Array<{ distro: string; script: string; opts?: RunOptions }> = []
@@ -224,10 +225,7 @@ describe('testMcpConnection', () => {
       res.writeHead(statusToSend, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }))
     })
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const addr = server.address()
-    if (addr === null || typeof addr === 'string') throw new Error('no port')
-    port = addr.port
+    port = await listenOnFetchablePort(server)
   })
 
   afterEach(async () => {

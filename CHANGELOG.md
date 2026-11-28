@@ -35,7 +35,7 @@
 
 - Mask secret and credential values from WSL configuration files across the UI, diagnostic bundles, and MCP responses (#310).
 - Preserve saved settings instead of silently overwriting them with defaults when the settings file is temporarily unreadable (#326).
-- Align fixture Explorer backend validation for Windows exports (#234) and trash collision naming (#236), and stabilize unit test reliability (#405).
+- Align fixture Explorer backend validation for Windows exports (#234) and trash collision naming (#236), and stabilize unit test reliability (#405), including MCP HTTP tests that could pick a port blocked by `fetch` on hosts whose dynamic port range starts at 1024 (#419).
 
 ## 1.2.0
 
