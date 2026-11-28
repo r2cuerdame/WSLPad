@@ -1,4 +1,4 @@
-import { createServer as createNetServer, type AddressInfo } from 'node:net'
+import { createServer as createNetServer } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -6,21 +6,10 @@ import type { McpStatus } from '@shared/types'
 import { McpServerHost } from '../../src/main/mcp/server'
 import { MCP_TOOL_NAMES } from '../../src/main/mcp/tools'
 import { makeDeps, makeSnapshot, RAW_SECRET } from '../unit/mcp/fixture'
+import { getFetchableFreePort as getFreePort } from '../support/fetchable-port'
 
 const TOKEN = 'wslpad-test-token-1234567890'
-/** Derived, not copied: a hand-kept number drifts every time a tool is added. */
 const TOOL_COUNT = MCP_TOOL_NAMES.length
-
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = createNetServer()
-    srv.once('error', reject)
-    srv.listen(0, '127.0.0.1', () => {
-      const port = (srv.address() as AddressInfo).port
-      srv.close(() => resolve(port))
-    })
-  })
-}
 
 function makeClient(endpoint: string, token: string) {
   const client = new Client({ name: 'vitest-integration', version: '0.0.0' })
@@ -226,10 +215,8 @@ describe('McpServerHost lifecycle', () => {
       const status = host.status()
       expect(status.running).toBe(true)
       expect(status.port).toBe(portB)
-      // new port answers (401 without auth proves the server is up)
       const res = await fetch(`http://127.0.0.1:${portB}/mcp`, { method: 'POST', body: '{}' })
       expect(res.status).toBe(401)
-      // old port no longer accepts connections
       await expect(
         fetch(`http://127.0.0.1:${portA}/mcp`, { method: 'POST', body: '{}' })
       ).rejects.toThrow()

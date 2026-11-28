@@ -12,6 +12,7 @@ import {
   upsertCodexBlock,
   type RegisterClientOptions
 } from '../../../src/main/mcp/register-clients'
+import { listenOnFetchablePort } from '../../support/fetchable-port'
 
 class FakeRunner implements DistroRunner {
   calls: Array<{ distro: string; script: string; opts?: RunOptions }> = []
@@ -120,7 +121,6 @@ describe('registerClient codex', () => {
     expect(content).toContain('[mcp_servers.wslpad]')
     expect(content).toContain('args = ["--mcp-stdio"]')
     expect(content).toContain('# END wslpad')
-    // TOML basic string escaping of the Windows path
     expect(content).toContain(`command = ${JSON.stringify(opts.appExePath)}`)
   })
 
@@ -224,10 +224,7 @@ describe('testMcpConnection', () => {
       res.writeHead(statusToSend, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }))
     })
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const addr = server.address()
-    if (addr === null || typeof addr === 'string') throw new Error('no port')
-    port = addr.port
+    port = await listenOnFetchablePort(server)
   })
 
   afterEach(async () => {
@@ -254,7 +251,6 @@ describe('testMcpConnection', () => {
     const res = await testMcpConnection(port, 'tok')
     expect(res.ok).toBe(false)
     expect(res.error).toBeTruthy()
-    // reopen so afterEach close() has a live server
     server = createServer(() => {})
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   })
