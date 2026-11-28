@@ -220,6 +220,9 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
   const optsRef = useRef(opts)
   const initializedFor = useRef<string | null>(null)
   const navSeqRef = useRef(0)
+  const listSeqRef = useRef(0)
+  const activeNavSeqRef = useRef<number | null>(null)
+  const activeListSeqRef = useRef<number | null>(null)
   const manualBeforeFirstInitRef = useRef(false)
   adapterRef.current = adapter
   optsRef.current = opts
@@ -251,6 +254,9 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
         manualBeforeFirstInitRef.current = true
       }
       const seq = ++navSeqRef.current
+      ++listSeqRef.current
+      activeNavSeqRef.current = seq
+      activeListSeqRef.current = null
       setLoading(true)
       try {
         const list = await fs.list(normalized, { showHidden: showHiddenRef.current })
@@ -267,6 +273,8 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
           setForwardStack([])
         }
         pathRef.current = normalized
+        listSeqRef.current++
+        activeListSeqRef.current = null
         setPath(normalized)
         setEntries(list)
         setError(null)
@@ -292,8 +300,9 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
           pushToast('error', t('errors.notFound', { path: normalized }))
         }
       } finally {
-        if (seq === navSeqRef.current) {
-          setLoading(false)
+        if (activeNavSeqRef.current === seq) {
+          activeNavSeqRef.current = null
+          if (activeListSeqRef.current === null) setLoading(false)
         }
       }
     },
@@ -352,30 +361,41 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
     dirSizeCache.current.delete(current)
     closeDirSizes()
     setRefreshToken((n) => n + 1)
+    const navSeq = navSeqRef.current
+    const listSeq = ++listSeqRef.current
+    const searchSeqAtStart = searchSeq.current
+    activeListSeqRef.current = listSeq
+    const samePlace = (): boolean => navSeq === navSeqRef.current && pathRef.current === current
+    const isCurrent = (): boolean => samePlace() && listSeq === listSeqRef.current
     setLoading(true)
     try {
       try {
         const list = await adapterRef.current.list(current, { showHidden: showHiddenRef.current })
-        setEntries(list)
-        setError(null)
+        if (isCurrent()) {
+          setEntries(list)
+          setError(null)
+        }
       } catch (err) {
-        setError(parseExplorerError(err).message)
+        if (isCurrent()) setError(parseExplorerError(err).message)
       }
       const query = activeSearchRef.current
-      if (query === null) return
+      if (query === null || !samePlace() || searchSeq.current !== searchSeqAtStart) return
       const seq = ++searchSeq.current
       try {
         const results = await adapterRef.current.search(current, query)
-        if (seq === searchSeq.current) setSearchResults(results)
+        if (seq === searchSeq.current && samePlace()) setSearchResults(results)
       } catch (err) {
-        if (seq !== searchSeq.current) return
+        if (seq !== searchSeq.current || !samePlace()) return
         activeSearchRef.current = null
         setSearchQuery('')
         setSearchResults(null)
         toastError(err)
       }
     } finally {
-      setLoading(false)
+      if (activeListSeqRef.current === listSeq) {
+        activeListSeqRef.current = null
+        if (activeNavSeqRef.current === null) setLoading(false)
+      }
     }
   }, [closeDirSizes, toastError])
 
@@ -414,15 +434,27 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
     setShowHidden(next)
     const current = pathRef.current
     if (!current) return
+    const navSeq = navSeqRef.current
+    const listSeq = ++listSeqRef.current
+    activeListSeqRef.current = listSeq
+    const isCurrent = (): boolean =>
+      navSeq === navSeqRef.current &&
+      listSeq === listSeqRef.current &&
+      pathRef.current === current
     setLoading(true)
     try {
       const list = await adapterRef.current.list(current, { showHidden: next })
+      if (!isCurrent()) return
       setEntries(list)
       setError(null)
     } catch (err) {
+      if (!isCurrent()) return
       setError(parseExplorerError(err).message)
     } finally {
-      setLoading(false)
+      if (activeListSeqRef.current === listSeq) {
+        activeListSeqRef.current = null
+        if (activeNavSeqRef.current === null) setLoading(false)
+      }
     }
   }, [])
 

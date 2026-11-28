@@ -133,8 +133,6 @@ const linuxListing: FileEntry[] = [
   entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` }),
   entry({ name: 'logs', path: `${LINUX_HOME}/logs`, type: 'directory', sizeBytes: null }),
   entry({ name: 'a.txt', path: `${LINUX_HOME}/a.txt` }),
-  // A link that quietly leads onto the Windows drive: the case a badge on the
-  // link's own path would hide (issue #26).
   entry({
     name: 'winlink',
     path: `${LINUX_HOME}/winlink`,
@@ -329,7 +327,6 @@ function ToastProbe(): React.JSX.Element {
   return <div data-testid="toasts">{toasts.map((toast) => toast.text).join('\n')}</div>
 }
 
-/** Render both panes and wait until each has listed its start directory. */
 async function renderExplorer(withToasts = false): Promise<void> {
   render(
     <AppStoreProvider>
@@ -351,7 +348,6 @@ function pane(kind: 'windows' | 'linux'): HTMLElement {
   return screen.getByTestId(`pane-${kind}`)
 }
 
-/** Row names without the symlink target and the boundary badge's screen-reader text. */
 function rowNames(kind: 'windows' | 'linux'): string[] {
   return Array.from(pane(kind).querySelectorAll('.fl-body .fl-row .fl-name')).map((el) => {
     const clone = el.cloneNode(true) as HTMLElement
@@ -360,10 +356,7 @@ function rowNames(kind: 'windows' | 'linux'): string[] {
   })
 }
 
-/**
- * jsdom has no DragEvent, so build a MouseEvent carrying the payload — React
- * reads dataTransfer/ctrlKey straight off the native event.
- */
+// jsdom has no DragEvent.
 function fireDrop(target: Element, payload: unknown, ctrlKey = false): void {
   const ev = new MouseEvent('drop', { bubbles: true, cancelable: true, ctrlKey })
   Object.defineProperty(ev, 'dataTransfer', {
@@ -589,7 +582,6 @@ describe('dual pane layout', () => {
       expect(api.windows.list).toHaveBeenCalledWith(WIN_HOME, { showHidden: false })
     )
     expect(within(pane('linux')).getAllByText('No distribution selected').length).toBeGreaterThan(0)
-    // the Windows pane keeps working without a distro
     expect(within(pane('windows')).getByText('notes.txt')).toBeDefined()
     expect(api.explorer.list).not.toHaveBeenCalled()
   })
@@ -1174,7 +1166,6 @@ describe('context menus', () => {
   })
 })
 
-/** Badges of a pane, in row order, by the side they report. */
 function rowBadges(kind: 'windows' | 'linux'): string[] {
   return Array.from(pane(kind).querySelectorAll('.fl-body .fl-row .side-badge')).map(
     (el) => el.getAttribute('data-side') ?? ''
@@ -1184,11 +1175,9 @@ function rowBadges(kind: 'windows' | 'linux'): string[] {
 describe('filesystem boundary badge', () => {
   it('marks a link that leads onto the Windows drive and leaves ext4 rows alone', async () => {
     await renderExplorer()
-    // Only the symlink crosses; the three ext4 rows stay unmarked.
     expect(rowBadges('linux')).toEqual(['windows-mount'])
     const badge = pane('linux').querySelector('.fl-body .side-badge') as HTMLElement
     expect(badge.getAttribute('title')).toContain('/mnt')
-    // Never colour alone: the side is spelled out for assistive tech too.
     expect(badge.textContent).toContain('Windows drive')
   })
 
@@ -1211,8 +1200,6 @@ describe('filesystem boundary badge', () => {
     await waitFor(() => expect(api.explorer.list).toHaveBeenCalledWith('/', { showHidden: false }))
     await within(pane('linux')).findByText('mnt')
 
-    // /mnt itself is not a drive mount — only /mnt/<letter> is — so nothing is
-    // badged here, and the pane chip stays away from a plain ext4 directory.
     expect(rowBadges('linux')).toEqual([])
     expect(pane('linux').querySelector('.pane-header .side-badge')).toBeNull()
   })
@@ -1418,7 +1405,6 @@ describe('directory sizes', () => {
       (el) => el.textContent ?? ''
     )
     expect(rows).toEqual(['logs/', 'config.json', 'a.txt'])
-    // An unmeasured child says so instead of showing a zero.
     expect(panel.textContent).toContain('Not measured')
   })
 
@@ -1492,7 +1478,6 @@ describe('directory sizes', () => {
     await within(pane('linux')).findByRole('region', { name: 'Directory sizes' })
     expect(api.explorer.dirSizes).toHaveBeenCalledTimes(1)
 
-    // A refresh changes the listing, so the measured numbers stop being an answer.
     fireEvent.click(within(pane('linux')).getByRole('button', { name: 'Refresh' }))
     await waitFor(() =>
       expect(within(pane('linux')).queryByRole('region', { name: 'Directory sizes' })).toBeNull()
@@ -1521,7 +1506,6 @@ describe('directory sizes', () => {
     )
     expect(within(pane('linux')).queryByRole('region', { name: 'Directory sizes' })).toBeNull()
 
-    // A late answer for a cancelled run must not reopen the panel.
     release({ path: LINUX_HOME, entries: [], totalBytes: 0, skipped: 0, cancelled: false, error: null })
     await flush()
     expect(within(pane('linux')).queryByRole('region', { name: 'Directory sizes' })).toBeNull()
@@ -1663,7 +1647,7 @@ describe('Dashboard to Explorer integration', () => {
         return [winEntry({ name: 'openclaw', path: 'C:\\Users\\dev\\AppData\\Roaming\\npm\\openclaw' })]
       }
       if (path === WIN_HOME) {
-        // Deliberately omit .wslconfig to verify absent/hidden entries cause no errors.
+        // .wslconfig is left out on purpose.
         return [winEntry({ name: 'notes.txt', path: `${WIN_HOME}\\notes.txt` })]
       }
       return windowsListings[path] ?? []
@@ -1781,13 +1765,11 @@ describe('Dashboard to Explorer integration', () => {
     )
     await flush()
 
-    // config-dir opens itself in Linux pane and has no Open in editor button.
     const configRow = screen.getByText('~/.config').closest('.path-row') as HTMLElement
     expect(within(configRow).queryByRole('button', { name: 'Open in editor' })).toBeNull()
     fireEvent.click(within(configRow).getByRole('button', { name: 'Show in Explorer' }))
     await within(pane('linux')).findByText('gtk-3.0')
 
-    // WslSettingsCard opens .wslconfig parent in Windows pane cleanly even when .wslconfig isn't listed.
     const wslSettingsShow = screen
       .getByText('C:\\Users\\dev\\.wslconfig')
       .closest('.path-row') as HTMLElement
@@ -1796,7 +1778,6 @@ describe('Dashboard to Explorer integration', () => {
     expect(api.windows.list).not.toHaveBeenCalledWith(`${WIN_HOME}\\.wslconfig`, expect.anything())
     expect(pane('windows').querySelector('[aria-selected="true"]')).toBeNull()
 
-    // ToolsCard windows-mount executable converts to C:\Program Files\nodejs in Windows pane.
     const toolRow = screen
       .getAllByRole('row')
       .find((r) => r.textContent?.includes('/mnt/c/Program Files/nodejs/npm')) as HTMLElement
@@ -1807,14 +1788,12 @@ describe('Dashboard to Explorer integration', () => {
       expect(selected?.textContent).toContain('npm')
     })
 
-    // OpenClawCard data dir opens /home/dev/.openclaw in Linux pane.
     const openclawDataRow = screen
       .getByText(`${LINUX_HOME}/.openclaw`)
       .closest('.kv-row') as HTMLElement
     fireEvent.click(within(openclawDataRow).getByRole('button', { name: 'Show in Explorer' }))
     await within(pane('linux')).findByText('openclaw.json')
 
-    // PathsCard file entry (isDirectory: false) opens parent directory and selects .profile.
     const pathsRow = screen.getByText(`${LINUX_HOME}/.profile`).closest('.path-row') as HTMLElement
     fireEvent.click(within(pathsRow).getByRole('button', { name: 'Open in Explorer' }))
     await waitFor(() => {
@@ -1822,7 +1801,6 @@ describe('Dashboard to Explorer integration', () => {
       expect(selected?.textContent).toContain('.profile')
     })
 
-    // No error toast should have appeared across any navigation.
     expect(document.querySelectorAll('.toast-error')).toHaveLength(0)
   })
 })
@@ -1969,14 +1947,12 @@ describe('search results after file changes', () => {
     await waitFor(() =>
       expect(rowNames('linux')).toEqual(['a.txt', 'new-file.txt', 'pasted.txt'])
     )
-    // The Windows pane was not searching, so it only re-lists.
     expect(api.windows.search).not.toHaveBeenCalled()
   })
 
   it('keeps the query on refresh and returns to the listing when cleared or navigated', async () => {
     await renderExplorer()
 
-    // Without a search, refresh only re-lists the directory as before.
     const listCalls = api.explorer.list.mock.calls.length
     fireEvent.click(within(pane('linux')).getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(api.explorer.list.mock.calls.length).toBe(listCalls + 1))
@@ -2347,4 +2323,311 @@ describe('last visited folder per distro', () => {
       expect(current.explorer.windowsLastPath).toBe(DOCS)
     })
   })
+})
+
+describe('stale refresh and hidden toggle races', () => {
+  function deferred<T>(): {
+    promise: Promise<T>
+    resolve: (value: T) => void
+    reject: (reason?: unknown) => void
+  } {
+    let resolve!: (value: T) => void
+    let reject!: (reason?: unknown) => void
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  const loadingIndicator = (kind: 'windows' | 'linux'): HTMLElement | null =>
+    pane(kind).querySelector('.fl-loading')
+
+  it('ignores late refresh results and errors after navigating to another folder', async () => {
+    await renderExplorer()
+    const linux = pane('linux')
+
+    const staleSuccess = deferred<FileEntry[]>()
+    api.explorer.list.mockReturnValueOnce(staleSuccess.promise)
+    fireEvent.click(within(linux).getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(loadingIndicator('linux')).not.toBeNull())
+
+    fireEvent.click(within(linux).getByRole('button', { name: 'Root' }))
+    await waitFor(() => expect(rowNames('linux')).toEqual(['etc', 'mnt']))
+    await waitFor(() => expect(loadingIndicator('linux')).toBeNull())
+
+    await act(async () => {
+      staleSuccess.resolve([entry({ name: 'stale.txt', path: `${LINUX_HOME}/stale.txt` })])
+      await staleSuccess.promise
+    })
+    expect(rowNames('linux')).toEqual(['etc', 'mnt'])
+    expect(linux.querySelector('.fl-message.error')).toBeNull()
+
+    const staleFailure = deferred<FileEntry[]>()
+    const slowHome = deferred<FileEntry[]>()
+    api.explorer.list
+      .mockReturnValueOnce(staleFailure.promise)
+      .mockReturnValueOnce(slowHome.promise)
+
+    const callsBeforeFailure = api.explorer.list.mock.calls.length
+    fireEvent.click(within(linux).getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(within(linux).getByRole('button', { name: 'Home' }))
+    await waitFor(() => expect(api.explorer.list).toHaveBeenCalledTimes(callsBeforeFailure + 2))
+    expect(loadingIndicator('linux')).not.toBeNull()
+
+    await act(async () => {
+      staleFailure.reject(new Error('EIO: stale root refresh failed'))
+      await staleFailure.promise.catch(() => undefined)
+    })
+    expect(linux.querySelector('.fl-message.error')).toBeNull()
+    expect(loadingIndicator('linux')).not.toBeNull()
+
+    await act(async () => {
+      slowHome.resolve([entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` })])
+      await slowHome.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['config.json']))
+    expect(loadingIndicator('linux')).toBeNull()
+    expect(linux.querySelector('.fl-message.error')).toBeNull()
+
+    const lateFailure = deferred<FileEntry[]>()
+    api.explorer.list.mockReturnValueOnce(lateFailure.promise)
+    fireEvent.click(within(linux).getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(within(linux).getByRole('button', { name: 'Root' }))
+    await waitFor(() => expect(rowNames('linux')).toEqual(['etc', 'mnt']))
+    await waitFor(() => expect(loadingIndicator('linux')).toBeNull())
+
+    await act(async () => {
+      lateFailure.reject(new Error('EIO: late home refresh failed'))
+      await lateFailure.promise.catch(() => undefined)
+    })
+    expect(rowNames('linux')).toEqual(['etc', 'mnt'])
+    expect(linux.querySelector('.fl-message.error')).toBeNull()
+  })
+
+  it('keeps navigation intact when file-op auto-refresh overlaps with moving folders', async () => {
+    const progressListeners: Array<(progress: import('@shared/types').FileOpProgress) => void> = []
+    api.onOpProgress.mockImplementation(((callback: (progress: import('@shared/types').FileOpProgress) => void) => {
+      progressListeners.push(callback)
+      return () => undefined
+    }) as unknown as () => () => undefined)
+    await renderExplorer()
+    const linux = pane('linux')
+
+    const emitDone = (): void => {
+      act(() =>
+        progressListeners.forEach((listener) =>
+          listener({
+            opId: 'op-copy',
+            kind: 'copy',
+            status: 'done',
+            totalItems: 1,
+            doneItems: 1,
+            totalBytes: null,
+            doneBytes: null,
+            currentItem: null,
+            error: null
+          })
+        )
+      )
+    }
+
+    const autoRefreshBeforeNav = deferred<FileEntry[]>()
+    api.explorer.list.mockReturnValueOnce(autoRefreshBeforeNav.promise)
+    emitDone()
+    fireEvent.click(within(linux).getByRole('button', { name: 'Root' }))
+    await waitFor(() => expect(rowNames('linux')).toEqual(['etc', 'mnt']))
+
+    await act(async () => {
+      autoRefreshBeforeNav.resolve([
+        entry({ name: 'old-home.txt', path: `${LINUX_HOME}/old-home.txt` })
+      ])
+      await autoRefreshBeforeNav.promise
+    })
+    expect(rowNames('linux')).toEqual(['etc', 'mnt'])
+
+    const navToHome = deferred<FileEntry[]>()
+    const overlapRefresh = deferred<FileEntry[]>()
+    api.explorer.list
+      .mockReturnValueOnce(navToHome.promise)
+      .mockReturnValueOnce(overlapRefresh.promise)
+
+    const callsBeforeHome = api.explorer.list.mock.calls.length
+    fireEvent.click(within(linux).getByRole('button', { name: 'Home' }))
+    await waitFor(() => expect(api.explorer.list).toHaveBeenCalledTimes(callsBeforeHome + 1))
+    emitDone()
+    await waitFor(() => expect(api.explorer.list).toHaveBeenCalledTimes(callsBeforeHome + 2))
+    expect(loadingIndicator('linux')).not.toBeNull()
+
+    await act(async () => {
+      overlapRefresh.resolve([entry({ name: 'root-stale.txt', path: '/root-stale.txt' })])
+      await overlapRefresh.promise
+    })
+    expect(loadingIndicator('linux')).not.toBeNull()
+
+    await act(async () => {
+      navToHome.resolve([
+        entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` }),
+        entry({ name: 'a.txt', path: `${LINUX_HOME}/a.txt` })
+      ])
+      await navToHome.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['a.txt', 'config.json']))
+    expect(loadingIndicator('linux')).toBeNull()
+
+    const navToRoot = deferred<FileEntry[]>()
+    const lateOverlapRefresh = deferred<FileEntry[]>()
+    api.explorer.list
+      .mockReturnValueOnce(navToRoot.promise)
+      .mockReturnValueOnce(lateOverlapRefresh.promise)
+
+    const callsBeforeRoot = api.explorer.list.mock.calls.length
+    fireEvent.click(within(linux).getByRole('button', { name: 'Root' }))
+    await waitFor(() => expect(api.explorer.list).toHaveBeenCalledTimes(callsBeforeRoot + 1))
+    emitDone()
+    await waitFor(() => expect(api.explorer.list).toHaveBeenCalledTimes(callsBeforeRoot + 2))
+
+    await act(async () => {
+      navToRoot.resolve(rootListing)
+      await navToRoot.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['etc', 'mnt']))
+    await waitFor(() => expect(loadingIndicator('linux')).toBeNull())
+
+    await act(async () => {
+      lateOverlapRefresh.resolve([
+        entry({ name: 'late-home.txt', path: `${LINUX_HOME}/late-home.txt` })
+      ])
+      await lateOverlapRefresh.promise
+    })
+    expect(rowNames('linux')).toEqual(['etc', 'mnt'])
+  })
+
+  it('applies only the latest hidden-files toggle and keeps loading active until it finishes', async () => {
+    await renderExplorer()
+    const linux = pane('linux')
+    const hiddenEntry = entry({ name: '.env', path: `${LINUX_HOME}/.env`, isHidden: true })
+
+    const firstToggle = deferred<FileEntry[]>()
+    const secondToggle = deferred<FileEntry[]>()
+    api.explorer.list
+      .mockReturnValueOnce(firstToggle.promise)
+      .mockReturnValueOnce(secondToggle.promise)
+
+    fireEvent.click(within(linux).getByRole('button', { name: 'Show hidden files' }))
+    fireEvent.click(within(linux).getByRole('button', { name: 'Hide hidden files' }))
+    await waitFor(() => expect(loadingIndicator('linux')).not.toBeNull())
+
+    await act(async () => {
+      secondToggle.resolve([entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` })])
+      await secondToggle.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['config.json']))
+    expect(loadingIndicator('linux')).toBeNull()
+
+    await act(async () => {
+      firstToggle.resolve([
+        hiddenEntry,
+        entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` })
+      ])
+      await firstToggle.promise
+    })
+    expect(rowNames('linux')).toEqual(['config.json'])
+
+    const thirdToggle = deferred<FileEntry[]>()
+    const fourthToggle = deferred<FileEntry[]>()
+    api.explorer.list
+      .mockReturnValueOnce(thirdToggle.promise)
+      .mockReturnValueOnce(fourthToggle.promise)
+
+    fireEvent.click(within(linux).getByRole('button', { name: 'Show hidden files' }))
+    fireEvent.click(within(linux).getByRole('button', { name: 'Hide hidden files' }))
+    await waitFor(() => expect(loadingIndicator('linux')).not.toBeNull())
+
+    await act(async () => {
+      thirdToggle.resolve([
+        hiddenEntry,
+        entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` })
+      ])
+      await thirdToggle.promise
+    })
+    expect(loadingIndicator('linux')).not.toBeNull()
+    expect(rowNames('linux')).toEqual(['config.json'])
+
+    await act(async () => {
+      fourthToggle.resolve([
+        entry({ name: 'a.txt', path: `${LINUX_HOME}/a.txt` }),
+        entry({ name: 'config.json', path: `${LINUX_HOME}/config.json` })
+      ])
+      await fourthToggle.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['a.txt', 'config.json']))
+    expect(loadingIndicator('linux')).toBeNull()
+
+    const pendingToggle = deferred<FileEntry[]>()
+    const pendingRoot = deferred<FileEntry[]>()
+    api.explorer.list
+      .mockReturnValueOnce(pendingToggle.promise)
+      .mockReturnValueOnce(pendingRoot.promise)
+
+    fireEvent.click(within(linux).getByRole('button', { name: 'Show hidden files' }))
+    fireEvent.click(within(linux).getByRole('button', { name: 'Root' }))
+    await waitFor(() => expect(loadingIndicator('linux')).not.toBeNull())
+
+    await act(async () => {
+      pendingToggle.resolve([hiddenEntry])
+      await pendingToggle.promise
+    })
+    expect(loadingIndicator('linux')).not.toBeNull()
+    expect(rowNames('linux')).not.toContain('.env')
+
+    await act(async () => {
+      pendingRoot.resolve(rootListing)
+      await pendingRoot.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['etc', 'mnt']))
+    expect(loadingIndicator('linux')).toBeNull()
+    expect(api.explorer.list).toHaveBeenLastCalledWith('/', { showHidden: true })
+  })
+
+  it('still refreshes the active search when a hidden-files toggle overtakes the refresh', async () => {
+    await renderExplorer()
+    const linux = pane('linux')
+    const app = entry({ name: 'app.log', path: `${LINUX_HOME}/logs/app.log` })
+    const old = entry({ name: 'old.log', path: `${LINUX_HOME}/logs/old.log` })
+
+    api.explorer.search.mockResolvedValueOnce([app, old])
+    const box = searchBox()
+    fireEvent.change(box, { target: { value: 'log' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['app.log', 'old.log']))
+
+    const refreshList = deferred<FileEntry[]>()
+    const research = deferred<FileEntry[]>()
+    api.explorer.list.mockReturnValueOnce(refreshList.promise)
+    api.explorer.search.mockReturnValueOnce(research.promise)
+    fireEvent.click(within(linux).getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(within(linux).getByRole('button', { name: 'Show hidden files' }))
+    await waitFor(() =>
+      expect(api.explorer.list).toHaveBeenLastCalledWith(LINUX_HOME, { showHidden: true })
+    )
+
+    await act(async () => {
+      refreshList.resolve(linuxListing)
+      await refreshList.promise
+    })
+    await waitFor(() => expect(api.explorer.search).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      research.resolve([app])
+      await research.promise
+    })
+    await waitFor(() => expect(rowNames('linux')).toEqual(['app.log']))
+    expect(searchBox().value).toBe('log')
+  })
+
+  function searchBox(): HTMLInputElement {
+    return within(pane('linux')).getByRole('textbox', {
+      name: 'Search in current folder'
+    }) as HTMLInputElement
+  }
 })
