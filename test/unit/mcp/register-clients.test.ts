@@ -121,7 +121,6 @@ describe('registerClient codex', () => {
     expect(content).toContain('[mcp_servers.wslpad]')
     expect(content).toContain('args = ["--mcp-stdio"]')
     expect(content).toContain('# END wslpad')
-    // TOML basic string escaping of the Windows path
     expect(content).toContain(`command = ${JSON.stringify(opts.appExePath)}`)
   })
 
@@ -252,7 +251,6 @@ describe('testMcpConnection', () => {
     const res = await testMcpConnection(port, 'tok')
     expect(res.ok).toBe(false)
     expect(res.error).toBeTruthy()
-    // reopen so afterEach close() has a live server
     server = createServer(() => {})
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   })

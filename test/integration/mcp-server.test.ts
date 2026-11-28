@@ -9,7 +9,6 @@ import { makeDeps, makeSnapshot, RAW_SECRET } from '../unit/mcp/fixture'
 import { getFetchableFreePort as getFreePort } from '../support/fetchable-port'
 
 const TOKEN = 'wslpad-test-token-1234567890'
-/** Derived, not copied: a hand-kept number drifts every time a tool is added. */
 const TOOL_COUNT = MCP_TOOL_NAMES.length
 
 function makeClient(endpoint: string, token: string) {
@@ -216,10 +215,8 @@ describe('McpServerHost lifecycle', () => {
       const status = host.status()
       expect(status.running).toBe(true)
       expect(status.port).toBe(portB)
-      // new port answers (401 without auth proves the server is up)
       const res = await fetch(`http://127.0.0.1:${portB}/mcp`, { method: 'POST', body: '{}' })
       expect(res.status).toBe(401)
-      // old port no longer accepts connections
       await expect(
         fetch(`http://127.0.0.1:${portA}/mcp`, { method: 'POST', body: '{}' })
       ).rejects.toThrow()
