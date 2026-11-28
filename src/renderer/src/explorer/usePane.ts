@@ -363,30 +363,29 @@ export function usePane(adapter: FsAdapter, opts: UsePaneOptions): PaneApi {
     setRefreshToken((n) => n + 1)
     const navSeq = navSeqRef.current
     const listSeq = ++listSeqRef.current
+    const searchSeqAtStart = searchSeq.current
     activeListSeqRef.current = listSeq
-    const isCurrent = (): boolean =>
-      navSeq === navSeqRef.current &&
-      listSeq === listSeqRef.current &&
-      pathRef.current === current
+    const samePlace = (): boolean => navSeq === navSeqRef.current && pathRef.current === current
+    const isCurrent = (): boolean => samePlace() && listSeq === listSeqRef.current
     setLoading(true)
     try {
       try {
         const list = await adapterRef.current.list(current, { showHidden: showHiddenRef.current })
-        if (!isCurrent()) return
-        setEntries(list)
-        setError(null)
+        if (isCurrent()) {
+          setEntries(list)
+          setError(null)
+        }
       } catch (err) {
-        if (!isCurrent()) return
-        setError(parseExplorerError(err).message)
+        if (isCurrent()) setError(parseExplorerError(err).message)
       }
       const query = activeSearchRef.current
-      if (query === null) return
+      if (query === null || !samePlace() || searchSeq.current !== searchSeqAtStart) return
       const seq = ++searchSeq.current
       try {
         const results = await adapterRef.current.search(current, query)
-        if (seq === searchSeq.current && isCurrent()) setSearchResults(results)
+        if (seq === searchSeq.current && samePlace()) setSearchResults(results)
       } catch (err) {
-        if (seq !== searchSeq.current || !isCurrent()) return
+        if (seq !== searchSeq.current || !samePlace()) return
         activeSearchRef.current = null
         setSearchQuery('')
         setSearchResults(null)
