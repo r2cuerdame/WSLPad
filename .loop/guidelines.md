@@ -48,3 +48,4 @@
 2026-11-17T05:10:47Z | https://github.com/r2cuerdame/WSLPad/issues/131#issuecomment-6939173919 | <!-- loop-guideline:decisions-1117-wslpad-380 --> 의종 결정(11/17 10:05, #380): 조사 재개 (정본 상태 이슈 #131에 resume 라벨 부여 완료). | 미합의
 2026-11-17T05:10:47Z | https://github.com/r2cuerdame/WSLPad/issues/131#issuecomment-6939173919 | <!-- loop-guideline:decisions-1117-wslpad-380-ingest1 --> 의종 결정(11/17 10:05, #380): 조사 재개 (정본 상태 이슈 #131에 resume 라벨 부여 완료). | 미합의
 2026-11-17T05:10:47Z | https://github.com/r2cuerdame/WSLPad/issues/131#issuecomment-6939173919 | <!-- loop-guideline:decisions-1117-wslpad-380-close1 --> 의종 결정(11/17 10:05, #380): 조사 재개 (정본 상태 이슈 #131에 resume 라벨 부여 완료). | 미합의
+2026-11-29T02:57:18.651Z | https://github.com/r2cuerdame/WSLPad/issues/131#issuecomment-7249749634 | <!-- loop-guideline:pc-d7oc8mschghxmw4m2v9k --> PD 대화 · wslpad · #424<br>작성: r2cuerdame@gmail.com<br>요청: 이 말에 같은 대화로 답한다. 일감을 새로 만들라는 말이 아니다.<br>내용: 무슨말이야 | 미합의
